@@ -213,8 +213,14 @@ function byDay(S) {
   return out;
 }
 
+/* The Return view starts the day everything was at Questrade (owner, 2026-12-21), re-based to 0% there; Dollars reaches back further. */
+function sinceSwitch(series) {
+  const S = series.filter((p) => p.date >= TK.headline.since), t0 = S[0].twr, s0 = S[0].spy;
+  return S.map((p) => ({ ...p, twr: p.twr == null ? null : (p.twr / t0) * 100, spy: p.spy == null ? null : (p.spy / s0) * 100 }));
+}
+
 function performance() {
-  const S = byDay(TK.series), labels = S.map((p) => p.date);
+  const S = byDay(mode === "value" ? TK.series : sinceSwitch(TK.series)), labels = S.map((p) => p.date);
   const ink = tok("--ink"), muted = tok("--muted"), accent = tok("--accent");
   let series, fmt, legend;
   if (mode === "value") {
@@ -243,7 +249,7 @@ function performance() {
   $("tk-note").textContent =
     (mode === "value"
       ? `Month-end values from the CIBC statements from ${fmtDate(TK.chart_from)}, then daily from ${fmtDate(TK.headline.since)}, the day everything was at Questrade. The dashed line is net contributions, all the money put in since 2024 less withdrawals. The comparison with SPY is under Return. `
-      : `Time-weighted from ${fmtDate(TK.chart_from)}, against SPY with dividends reinvested after the 15% US withholding a TFSA pays, in Canadian dollars, over the same dates; each period's return leaves out money deposited in it. `) +
+      : `Time-weighted from ${fmtDate(TK.headline.since)}, the day everything was at Questrade, against SPY with dividends reinvested after the 15% US withholding a TFSA pays, in Canadian dollars, over the same dates; each period's return leaves out money deposited in it. `) +
     `The daily values are rebuilt from every trade and priced at each close; on the ${c.points} days ` +
     `the sync recorded a value since ${fmtDate(c.since)}, the rebuild was within ${fmtPct(c.worst_gap, 1)} of it.`;
 }

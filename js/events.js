@@ -59,6 +59,7 @@ function events() {
 
 function companies() {
   const host = $("co-list"); host.innerHTML = "";
+  document.querySelector(".co-quiet")?.remove();           // it sits after the list, so clearing the list leaves it
   // Holdings with news get a card, most-covered first; the rest share a line.
   const loud = D.companies.filter((c) => c.news_week > 0)
     .sort((a, b) => (b.events.length - a.events.length) || (b.news_session - a.news_session) || (b.weight - a.weight));

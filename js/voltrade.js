@@ -21,7 +21,7 @@ function header() {
   const kind = p.kind;
   renderStats("vt-strip", [
     { label: "Proposal", value: kind === "OPEN" ? STRUCT[p.structure] : kind, delta: kind === "OPEN" ? `${p.detail.dte} days · ${p.legs.length} legs` : p.note, tone: kind === "OPEN" ? "book" : "" },
-    { label: "Expected premium", value: pts(ch.expected_vrp), delta: `VIX ${pct(ch.iv30)} vs EWMA forecast ${pct(ch.rv_forecast)} · floor ${pts(D.thresholds.vrp_min_sell, 0)}`, tone: ch.paid ? "up" : "down" },
+    { label: "Expected premium", value: pts(ch.expected_vrp), delta: `VIX ${pct(ch.iv30)} vs ${words(ch.forecast_model) || "unnamed"} forecast ${pct(ch.rv_forecast)} · floor ${pts(D.thresholds.vrp_min_sell, 0)}`, tone: ch.paid ? "up" : "down" },
     { label: "IV rank, 1y", value: fmtNum(ch.iv_rank, 2), delta: ch.rich ? "rich (≥ 0.50)" : ch.cheap ? "cheap (≤ 0.30)" : "middle of the cone" },
     { label: "VIX / VIX3M", value: fmtNum(ch.term_ratio, 2), delta: ch.inverted ? "inverted: no short front" : "contango", tone: ch.inverted ? "down" : "" },
     { label: "P(stressed)", value: pct(ch.p_stressed, 0), delta: ch.stressed ? "stressed: no new short" : "calm", tone: ch.stressed ? "down" : "up" },

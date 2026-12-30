@@ -1,5 +1,5 @@
 /* The options hedge page. Reads docs/data/options.json only. */
-import { loadJSON, words, showError, fmtPct, fmtNum, el, renderTable, signClass, signed } from "./common.js";
+import { loadJSON, words, showError, fmtPct, fmtNum, fmtDate, el, renderTable, signClass, signed } from "./common.js";
 import { renderShell, setAsOf } from "./shell.js";
 
 const pct = (x, dp = 1) => (x == null ? "—" : fmtPct(x, dp));
@@ -87,7 +87,7 @@ function renderBudget(d) {
     stat("Data", words(q.source) || "—", q.delayed ? `delayed ${q.delayed} min` : "real-time"),
     stat("Quotes usable", (() => { const f = q.flags || {}, tot = Object.values(f).reduce((a, b) => a + b, 0);
            return tot ? `${fmtNum(100 * (f.ok || 0) / tot, 0)}%` : "—"; })(),
-         `${Object.entries(q.flags || {}).filter(([k]) => k !== "ok").map(([k, v]) => `${words(k).toLowerCase()} ${v}`).join(" · ")} · snapshot ${fmtNum(q.snapshot_age_h, 1)} h old`),
+         `${Object.entries(q.flags || {}).filter(([k]) => k !== "ok").map(([k, v]) => `${words(k).toLowerCase()} ${v}`).join(" · ")} · snapshot of ${fmtDate(d.as_of)}`),
     stat("Covered calls", (d.covered_call_candidates || []).join(", ") || "none eligible", "at cap, not FIXED/FLOORS, ≥100 sh"),
   ]));
 }

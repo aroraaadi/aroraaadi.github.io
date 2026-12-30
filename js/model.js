@@ -1,6 +1,6 @@
 /* Model page controller: load a ticker, render the linked grids, run the DCF. */
 
-import { loadJSON, showError, el, renderStats, fmtMoney, fmtPct, fmtNum } from "./common.js";
+import { loadJSON, showError, el, renderStats, fmtMoney, fmtPct, fmtNum, fmtDate } from "./common.js";
 import { renderShell, setAsOf, registerCommands } from "./shell.js";
 import * as FMP from "./fmp.js";
 import { seedDrivers, project, historyRows, DRIVER_DEFS } from "./model/engine.js";
@@ -9,6 +9,7 @@ import { valuate, sensitivity, impliedGrowth, verifyAgainstFmp } from "./model/d
 
 const STORE = (sym) => `qp-model-${sym}`;
 let M = null, drivers = [], overrides = {}, assumptions = {}, interestMode = "avg";
+let FUND = null;      // the fundamentals file, for a dated price
 let CURATED = null;   // curated starting assumptions, loaded once
 
 const status = (t, bad = false) => {
@@ -31,9 +32,15 @@ async function load(symbol) {
     let raw = await loadJSON(`data/models/${sym}.json`).catch(() => null);
     if (raw) {
       M = FMP.normalize(raw);
+      // The payload's own price is the vendor profile's, undated and often months old; the fundamentals file has the
+      // same names at their last stored close, with its date.
+      FUND ??= await loadJSON("data/fundamentals.json").catch(() => null);
+      const f = [...(FUND?.holdings || []), ...(FUND?.radar || [])].find((r) => r.symbol === sym);
+      if (f?.price && f.price_date) Object.assign(M, { price: f.price, priceDate: f.price_date, marketCap: f.market_cap ?? M.marketCap });
       status(`${M.name} — pre-built payload.`);
     } else if (FMP.hasKey()) {
       M = await FMP.fetchTicker(sym);
+      M.priceLive = true;
       status(`${M.name} — fetched live from FMP.`);
     } else {
       status(`${sym} is not pre-built. Add your FMP API key to model any ticker.`, true);
@@ -172,13 +179,15 @@ function loadNotes() {
   document.getElementById("notes-state").textContent = "Saved in this browser, per ticker.";
 }
 
+const priceWhen = () => (M.priceDate ? `close of ${fmtDate(M.priceDate)}` : M.priceLive ? "live" : "undated");
+
 function summary(hist, proj) {
   const last = hist[hist.length - 1], end = proj.years[proj.years.length - 1];
   const cagr = Math.pow(end.revenue / last.revenue, 1 / proj.years.length) - 1;
   renderStats("summary", [
     { label: "Company", value: M.symbol, delta: M.name?.slice(0, 28) },
     { label: "Price", value: M.price != null ? "$" + fmtNum(M.price) : "—",
-      delta: `mkt cap ${fmtMoney(M.marketCap)}` },
+      delta: `${priceWhen()} · mkt cap ${fmtMoney(M.marketCap)}` },
     { label: `Revenue CAGR (${proj.years.length}y)`, value: fmtPct(cagr),
       delta: "street-driven", tone: cagr > 0 ? "up" : "down" },
     { label: "Street coverage", value: `${M.street.length}y`,
@@ -311,8 +320,8 @@ function dcf(proj) {
     { label: "Terminal share of EV", value: fmtPct(v.terminalShare, 0),
       delta: v.terminalShare > 0.75 ? "terminal-dominated" : null,
       tone: v.terminalShare > 0.75 ? "down" : "" },
-    // The single most useful number on the page: the terminal growth today's
-    // price implies, against the one being assumed. A large gap says the
+    // The single most useful number on the page: the terminal growth the
+    // price shown implies, against the one being assumed. A large gap says the
     // disagreement is about the terminal assumption, not about the business.
     { label: "Market implies g", value: ig == null ? "out of range" : fmtPct(ig, 2),
       delta: ig == null ? "price outside model range" : `assuming ${fmtPct(A.g, 2)}`,
@@ -345,7 +354,7 @@ function dcf(proj) {
     `${fmtPct(v.wacc, 2)}, terminal value by perpetuity growth at ${fmtPct(A.g, 2)} ` +
     `(implies ${v.impliedExitMultiple?.toFixed(1)}x terminal EBITDA). ` +
     `Net debt uses cash and short-term investments. ` +
-    (ig != null ? `Reverse DCF: today's price implies terminal growth of ${fmtPct(ig, 2)}. ` : "") +
+    (ig != null ? `Reverse DCF: the price (${priceWhen()}) implies terminal growth of ${fmtPct(ig, 2)}. ` : "") +
     `Projections are assumptions, not forecasts.`;
 }
 

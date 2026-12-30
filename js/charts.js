@@ -11,11 +11,25 @@ const registry = new Map();
 export function draw(id, cfg) {
   const canvas = document.getElementById(id);
   if (!canvas) return null;
+  if (typeof Chart === "undefined") { noChart(canvas); return null; }
   registry.get(id)?.destroy();
   const c = new Chart(canvas.getContext("2d"), cfg);
   registry.set(id, c);
   autoDescribe(canvas, cfg);
   return c;
+}
+
+/* Chart.js comes from a CDN. When it does not load, the chart's place says so and the rest of the page still paints. */
+function noChart(canvas) {
+  if (canvas.hidden) return;                               // already said, on an earlier paint
+  canvas.hidden = true;
+  const box = canvas.parentElement;
+  if (!box) return;
+  box.style.height = "auto";
+  const p = document.createElement("p");
+  p.className = "note";
+  p.textContent = "Chart not shown: the chart library did not load. Reload the page to try again.";
+  box.appendChild(p);
 }
 
 /* A text alternative for every chart, unless the page wrote its own with
@@ -52,6 +66,7 @@ export function destroyAll() {
 
 export function applyChartDefaults() {
   clearTokCache();
+  if (typeof Chart === "undefined") return;
   Chart.defaults.font.family = getComputedStyle(document.body).getPropertyValue("--font-num")
     || "ui-monospace, monospace";
   Chart.defaults.font.size = 11;

@@ -55,7 +55,7 @@ function strip() {
 function today() {
   const L = A.latest;
   if (!L) {
-    $("dk-headline").textContent = "No desk run yet: the first runs on a weekday evening after the close.";
+    $("dk-headline").textContent = "No desk run yet.";
     return;
   }
   $("dk-t-meta").textContent = `${day(L.date)} · data to ${day(L.as_of)} · ${L.traded ? `decision ${L.decision}` : "no trade"}`;
@@ -70,11 +70,11 @@ function today() {
   const rows = [...new Set([...Object.keys(cur), ...Object.keys(tgt)])].map((s) => ({
     symbol: s, current: cur[s] ?? 0, target: tgt[s] ?? 0, change: (tgt[s] ?? 0) - (cur[s] ?? 0),
     scenario: attr[s]?.scenario, type: attr[s]?.type?.replace("_", " ") }));
-  $("dk-tg-meta").textContent = L.traded ? "fills at the next close" : "inside the no-trade band: nothing sent";
+  $("dk-tg-meta").textContent = L.traded ? `decided ${day(L.date)}, to fill at the next close` : "inside the no-trade band: nothing sent";
   $("dk-tg-note").textContent = (L.notes || []).join(" · ") || "Sized by code from the surviving ideas: conviction × posterior × inverse vol, to an 8% annual vol.";
   renderTable($("dk-target"), rows, [
     { key: "symbol", label: "Line" },
-    { key: "current", label: "Now", num: true, fmt: (v) => fmtPct(v) },
+    { key: "current", label: "Before", num: true, fmt: (v) => fmtPct(v) },
     { key: "target", label: "Target", num: true, fmt: (v) => fmtPct(v) },
     { key: "change", label: "Change", num: true, fmt: (v) => el("span", { class: tone(v), text: fmtSigned(v) }) },
     { key: "scenario", label: "Scenario" },
@@ -109,7 +109,7 @@ function scenarioMap(L) {
         const s = scen.find((x) => c.dataset.label.startsWith(x.id + " "));
         return s ? ` ${c.dataset.label}: prior ${fmtPct(s.probability, 0)} → ${fmtPct(s.posterior, 0)} (${s.status})` : " Now";
       } } } } } });
-  $("dk-map-note").textContent = "The dot is today's macro state: growth and inflation z-scores from market prices. Each bubble is a scenario placed in the direction it implies; its size is the posterior after the critics, and a grey dashed one was rejected.";
+  $("dk-map-note").textContent = `The dot is the macro state${S?.as_of ? ` on ${day(S.as_of)}` : ""}: growth and inflation z-scores from market prices. Each bubble is a scenario placed in the direction it implies; its size is the posterior after the critics, and a grey dashed one was rejected.`;
 }
 
 function tilts(L) {
@@ -168,7 +168,7 @@ function scenarios() {
     { key: "thesis", label: "Thesis", cls: () => "note" },
     { key: "invalidation", label: "Invalidation", cls: () => "note" },
     { key: "status", label: "After critics", fmt: (v, r) => (v === "kept" ? pill("kept", "on") : el("span", { class: "note", text: `dropped: ${r.why_dropped}` })) },
-  ], { empty: "No trade ideas today." });
+  ], { empty: "No trade ideas in the latest run." });
   history();
 }
 
@@ -348,7 +348,7 @@ function currentPortfolio() {
     { key: "weight", label: "Weight", num: true, fmt: (v) => fmtPct(v) },
     { key: "scenario", label: "Scenario" },
     { key: "since", label: "Since entry", num: true, fmt: (v) => cellPct(v) },
-    { key: "today", label: "Today", num: true, fmt: (v) => cellPct(v) },
+    { key: "today", label: liveFresh() ? "Today" : "Last day", num: true, fmt: (v) => cellPct(v) },
   ], { sortKey: "weight", empty: "All cash." });
 }
 

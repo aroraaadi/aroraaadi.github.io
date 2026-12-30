@@ -109,7 +109,7 @@ export async function overview(spec) {
         ["Since", fmtDate(pts[0].date)],
         ["Points", String(pts.length)],
         ["Benchmark", (MET && MET.benchmark) || "—"],
-        ["Names", String(Object.keys(B.target || {}).length)],
+        ["Names", String(B.n_positions)],
       ],
     });
     meta.textContent = `${fmtSigned(last.value_index / 100 - 1)} since ${fmtDate(pts[0].date)}`;
@@ -429,7 +429,7 @@ export async function analytics(spec) {
     const panel = document.getElementById("fx-panel");
     if (!spec.factorPanel || !RISK?.exposures) { panel.hidden = true; return; }
     const ev = RISK.factors_explained_var || [];
-    const held = new Set((M.risk_contrib || []).map((r) => r.symbol));
+    const held = new Set((B?.positions || []).map((p) => p.usd_symbol || p.symbol));
     const rows = Object.entries(RISK.exposures).map(([symbol, l]) => ({
       symbol, held: held.has(symbol), f1: l[0], f2: l[1], f3: l[2],
       idio: RISK.idio_share?.[symbol] ?? null, vol: RISK.vol?.[symbol] ?? null,

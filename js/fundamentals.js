@@ -3,7 +3,7 @@
    ~9,500px of scroll for 17 names. */
 
 import {
-  loadJSON, showError, fmtPct, fmtNum, fmtMoney, el, renderTable,
+  loadJSON, showError, fmtPct, fmtNum, fmtMoney, fmtDate, el, renderTable,
 } from "./common.js";
 import { renderShell, setAsOf, registerCommands } from "./shell.js";
 
@@ -150,7 +150,11 @@ function paint() {
                          text: `${themeName(v)}${r.tier ? ` · ${String(r.tier).split("_")[0]}` : ""}` })
           : el("span", { class: "note", text: "—" }) },
     { key: "weight", label: "Wt", num: true, fmt: (v) => (v == null ? "—" : fmtPct(v, 2)) },
-    { key: "price", label: "Price", num: true, fmt: (v) => (v == null ? "—" : "$" + num(v, 2)) },
+    { key: "price", label: "Price", num: true, fmt: (v, r) => (v == null ? "—"
+        // A price older than the page's date says which day it is from.
+        : r.raw.price_date && r.raw.price_date < DATA.as_of
+          ? el("span", {}, [`$${num(v, 2)}`, el("span", { class: "note", style: "display:block", text: fmtDate(r.raw.price_date) })])
+          : "$" + num(v, 2)) },
     { key: "mcap", label: "Mkt cap", num: true, fmt: fmtMoney },
     { key: "pe", label: "P/E", num: true, fmt: (v) => num(v, 1) },
     { key: "ev", label: "EV/EBITDA", num: true, fmt: (v) => num(v, 1) },

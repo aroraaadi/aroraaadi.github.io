@@ -20,7 +20,7 @@ function movers(M) {
       el("span", { class: `pf-c ${tone(r.contribution)}`, text: pts(r.contribution) }),
     ]));
   }
-  $("dg-movers-note").textContent = "Each holding's weight at the previous close times its return that day, summed over the week; points of the portfolio.";
+  $("dg-movers-note").textContent = !rows.length ? "No holding was priced this week." : "Each holding's weight at the previous close times its return that day, summed over the week; points of the portfolio.";
 }
 
 function models(md) {
@@ -64,14 +64,15 @@ function events(E) {
   setAsOf(D.week_ending, "WEEK TO", { ages: false, note: "Rebuilt every Monday." });
   const M = D.moves;
   $("dg-eyebrow").textContent = `${fmtDate(D.start)} to ${fmtDate(D.week_ending)}`;
-  $("dg-title").textContent = M.vs_spy >= 0 ? `A week ahead of SPY, by ${(M.vs_spy * 100).toFixed(2)} points`
+  // No priced session is no result: a zero would read as "level with SPY".
+  $("dg-title").textContent = !M.days ? "No session priced this week" : M.vs_spy >= 0 ? `A week ahead of SPY, by ${(M.vs_spy * 100).toFixed(2)} points`
                                             : `A week behind SPY, by ${(-M.vs_spy * 100).toFixed(2)} points`;
-  $("dg-sub").textContent = `The portfolio returned ${signedPct(M.fund, 2)} over ${M.days} sessions against SPY's ${signedPct(M.spy, 2)}` +
+  $("dg-sub").textContent = !M.days ? "The record holds no priced day in this week, so there is no return to compare." : `The portfolio returned ${signedPct(M.fund, 2)} over ${M.days} sessions against SPY's ${signedPct(M.spy, 2)}` +
     (M.change != null ? `, ${money(M.change)} on the money invested.` : ".");
   renderStats("dg-strip", [
-    { label: "Portfolio", value: signedPct(M.fund, 2), tone: tone(M.fund), delta: "time-weighted, in CAD" },
-    { label: "SPY", value: signedPct(M.spy, 2), tone: tone(M.spy), delta: "dividends after TFSA withholding, CAD" },
-    { label: "Value", value: M.value != null ? money(M.value) : "–", delta: M.change != null ? `${M.change >= 0 ? "+" : ""}${money(M.change)} this week` : "" },
+    { label: "Portfolio", value: M.days ? signedPct(M.fund, 2) : "–", tone: tone(M.fund), delta: "time-weighted, in CAD" },
+    { label: "SPY", value: M.days ? signedPct(M.spy, 2) : "–", tone: tone(M.spy), delta: "dividends after TFSA withholding, CAD" },
+    { label: "Value", value: M.value != null ? money(M.value) : "–", delta: M.days && M.change != null ? `${M.change >= 0 ? "+" : ""}${money(M.change)} this week` : "" },
     D.income ? { label: "IBKR income vs data bill", value: `${D.income.ratio.toFixed(1)}×`, delta: `${money(D.income.monthly_income, "CAD", 2)} against ${money(D.income.bill, "CAD", 2)} a month` } : null,
   ]);
   movers(M); models(D.models); alerts(D.alerts); events(D.events);

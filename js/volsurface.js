@@ -12,8 +12,14 @@ const pct = (x, dp = 1) => (x == null ? "—" : fmtPct(x, dp));
 const pts = (x, dp = 1) => (x == null ? "—" : `${signed(x * 100, dp)} pts`);
 
 /* ---------------- header + strip ---------------- */
+/** How old the snapshot is now, not when the file was built. shortcut: as_of carries no zone (the owner's machine
+    clock), so a reader in another time zone is off by the difference; publish it with an offset if that matters. */
+function ageText() {
+  const min = Math.max(0, (Date.now() - new Date(D.as_of)) / 60000);
+  return min < 60 ? `${Math.round(min)} min` : min < 2880 ? `${(min / 60).toFixed(1)} h` : `${Math.floor(min / 1440)} days`;
+}
 function header() {
-  const age = D.snapshot_age_min, when = D.as_of.replace("T", " ").slice(0, 16);
+  const when = D.as_of.replace("T", " ").slice(0, 16);
   // Label the source by name rather than by "is it Questrade". An unknown source
   // used to fall into the yfinance branch and render real-time IBKR data as
   // "yfinance, 0 min delayed" — a false claim about provenance on a public page.
@@ -29,7 +35,7 @@ function header() {
     { label: "Term 30/90", value: fmtNum(s.term_ratio_30_90, 2), delta: s.term_ratio_30_90 > 1 ? "inverted" : "contango", tone: s.term_ratio_30_90 > 1 ? "down" : "" },
     { label: "IV rank, 1y", value: fmtNum(c.iv_rank_1y, 2), delta: `percentile ${fmtNum(c.iv_pct_1y, 2)} · ${c.rank_source === "vix_proxy" ? "on VIX, 36 years" : "on snapshots"}` },
     { label: "IV − realised 21d", value: pts(c.iv_minus_rv21), delta: `realised 21d ${pct((c.realised || {}).rv_21)}`, tone: (c.iv_minus_rv21 || 0) > 0 ? "up" : "down" },
-    { label: "Snapshot age", value: age < 60 ? `${Math.round(age)} min` : `${(age / 60).toFixed(1)} h`, delta: document.hidden ? "paused" : "polling every minute" },
+    { label: "Snapshot age", value: ageText(), delta: document.hidden ? "paused" : "polling every minute" },
   ]);
 }
 
@@ -257,15 +263,14 @@ async function poll() {
     // this is a 304 nearly every time instead of 768 KB a minute.
     const d = await loadJSON("data/vol_surface.json");
     if (d.as_of !== lastAsOf) { D = d; lastAsOf = d.as_of; paint(); }
-    else { document.querySelector("#vs-strip .stat:last-child .stat-v").textContent = D.snapshot_age_min < 60 ? `${Math.round(D.snapshot_age_min + (Date.now() - t0) / 60000)} min` : `${((D.snapshot_age_min + (Date.now() - t0) / 60000) / 60).toFixed(1)} h`; }
+    else { document.querySelector("#vs-strip .stat:last-child .stat-v").textContent = ageText(); }
   } catch (e) { /* keep the last good surface */ }
 }
-let t0 = Date.now();
 
 async function init() {
   renderShell(); applyChartDefaults();
   try {
-    D = await loadJSON("data/vol_surface.json"); lastAsOf = D.as_of; t0 = Date.now();
+    D = await loadJSON("data/vol_surface.json"); lastAsOf = D.as_of;
     pricer(); wire3d(); paint();
     setInterval(poll, POLL_MS);
     document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });

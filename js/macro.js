@@ -1,5 +1,5 @@
 /* The Global macro page: today's state, its history, what each book does with it, and the tests that decide. */
-import { loadJSON, showError, fmtPct, fmtDate, el, renderStats, renderTable, tok } from "./common.js";
+import { loadJSON, showError, fmtPct, fmtDate, el, renderStats, renderTable, tok, words } from "./common.js";
 import { renderShell, setAsOf, onThemeChange } from "./shell.js";
 import { applyChartDefaults, draw, lineConfig } from "./charts.js";
 
@@ -69,11 +69,11 @@ function books() {
     if (b.test === "risk" && risk.length) {
       const mine = risk.filter((r) => b.proxy.includes(r.proxy));
       const pass = mine.filter((r) => r.adoptable);
-      status = pass.length ? `adopted: ${pass.map((r) => r.use).join(", ")}` : `tested, did not pass (${mine.length} variants)`;
+      status = pass.length ? `passed the test, not in use: ${pass.map((r) => words(r.use).toLowerCase()).join(", ")}` : `tested, did not pass (${mine.length} variants)`;
       tone = pass.length ? "up" : "warn";
     } else if (b.test === "return" && ret.length) {
       const r = ret.find((x) => x.use.toLowerCase().startsWith(b.use));
-      if (r) { status = r.adoptable ? "adopted" : `tested: ${r.grade}`; tone = r.adoptable ? "up" : "warn"; }
+      if (r) { status = r.adoptable ? "passed the test, not in use" : `tested: ${r.grade}`; tone = r.adoptable ? "up" : "warn"; }
       else status = "no daily returns stored to test on";
     } else if (b.test === "search") status = "joins the swing permutation search with the same false-discovery correction";
     return { ...b, status, tone };

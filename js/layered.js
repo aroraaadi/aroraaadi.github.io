@@ -1,4 +1,4 @@
-/* The layered strategy page: tonight's reasoned decisions, the backtest, the races and the test account. */
+/* The layered strategy page (retired 2026-10-13): its last run's decisions, the backtest, the races and the test account. */
 import { loadJSON, showError, fmtPct, fmtDate, el, renderStats, renderTable, tok, words } from "./common.js";
 import { renderShell, setAsOf, onThemeChange } from "./shell.js";
 import { applyChartDefaults, draw, lineConfig } from "./charts.js";
@@ -20,16 +20,16 @@ function strip() {
     { label: "Above the 50-day", value: b.pct_above_50 == null ? "–" : fmtPct(b.pct_above_50, 0), delta: `above the 200-day ${b.pct_above_200 == null ? "–" : fmtPct(b.pct_above_200, 0)}` },
     { label: "SPY from its high", value: spct(b.spy_dd, 1), delta: b.divergence ? "narrowing: index near its high, breadth thinning" : "" },
     { label: "VIX", value: num(b.vix, 1), delta: b.vix_term == null ? "" : `VIX / VIX3M ${num(b.vix_term, 2)}${b.vix_term >= 1 ? " (inverted)" : ""}` },
-    { label: "Tonight", value: D ? `${D.orders.length} orders` : "–", delta: D ? `${D.candidates} candidates · ${D.considered.length} passed over` : "" },
+    { label: "Last run", value: D ? `${D.orders.length} order${D.orders.length === 1 ? "" : "s"}` : "–", delta: D ? `${D.candidates} candidates · ${D.considered.length} passed over` : "" },
   ]);
 }
 
 function orders() {
   const box = $("ly-orders"); box.innerHTML = "";
-  if (!D) { $("ly-o-note").textContent = "The strategy runs each evening once its data is in place."; return; }
-  $("ly-o-meta").textContent = `${D.orders.length} for the next open · equity ${D.equity ? "$" + Math.round(D.equity).toLocaleString() : "–"}`;
+  if (!D) { $("ly-o-note").textContent = "The strategy is retired and left no run to show."; return; }
+  $("ly-o-meta").textContent = `${fmtDate(D.as_of)} · ${D.orders.length} for the next open · equity ${D.equity ? "$" + Math.round(D.equity).toLocaleString() : "–"}`;
   $("ly-o-note").textContent = D.orders.length ? "Each decision in the order the layers made it: the backdrop, the setup, the evidence by layer for and against, the expected move, then the plan with its stop, target and risk budget."
-    : "No order tonight: every candidate was vetoed, not expected to pay after costs, or blocked by a limit (see below).";
+    : "No order in the last run: every candidate was vetoed, not expected to pay after costs, or blocked by a limit (see below).";
   D.orders.forEach((o) => {
     box.appendChild(el("div", { class: "sw-story" }, [
       el("div", { class: "sw-story-h" }, [el("span", { class: "sym", text: o.symbol }), el("span", { class: "note", text: fam(o.family) }),
@@ -50,7 +50,7 @@ function considered() {
     { key: "mu", label: "Expected", num: true, fmt: (v) => spct(v, 2) },
     { key: "conv", label: "Conviction", num: true, fmt: (v) => num(v, 2) },
     { key: "why_not", label: "Why not", cls: () => "note wrap" },
-  ], { empty: "Nothing else was proposed tonight." });
+  ], { empty: "Nothing else was proposed in the last run." });
 }
 
 function backtest() {

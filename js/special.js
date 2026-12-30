@@ -1,4 +1,4 @@
-/* Special situations: the US$100,000 long/short book (swing/book.py), tonight's review panel (swing/review.py), the
+/* Special situations: the US$100,000 long/short book (swing/book.py), the last review panel (swing/review.py), the
    stat-arb hedge (swing/hedge.py), the situations and their lab grades (swing/special_lab.py), and the record
    (swing/journal.py). */
 
@@ -20,7 +20,7 @@ function strip(B, S) {
     { label: "Long", value: fmtPct(B.gross_long / B.nav, 0), delta: `${B.positions.filter((p) => p.side === "long").length} names` },
     { label: "Short", value: fmtPct(Math.abs(B.gross_short) / B.nav, 0), delta: "situations and the hedge basket" },
     { label: "Longs' beta", value: h.beta_long == null ? "–" : r2(h.beta_long), delta: h.notional ? `hedge wanted ${usd(h.notional)}` : "no hedge planned yet" },
-    { label: "Review tonight", value: S && S.review ? `${S.review.answered} of ${S.review.of}` : "–", delta: S && S.review ? `auditors answered · US$${(S.review.cost_usd || 0).toFixed(2)}` : "" },
+    { label: "Last review", value: S && S.review ? `${S.review.answered} of ${S.review.of}` : "–", delta: S && S.review ? `auditors answered · US$${(S.review.cost_usd || 0).toFixed(2)}` : "" },
   ]);
 }
 
@@ -57,7 +57,7 @@ function positions(B) {
 function review(S) {
   const cands = [...(S.long || []), ...(S.short || [])].filter((c) => c.review);
   const rv = S.review || {};
-  $("sp-rev-meta").textContent = rv.built ? `${cands.filter((c) => c.review.keep).length} of ${cands.length} kept · ${fmtDate(S.as_of)}` : "no review tonight";
+  $("sp-rev-meta").textContent = rv.built ? `${cands.filter((c) => c.review.keep).length} of ${cands.length} kept · ${fmtDate(S.as_of)}` : "no review in the last scan";
   const first = (c, who) => ((c.review.auditors.find((a) => a.auditor === who) || {}).objections || [])[0] || "";
   renderTable($("sp-rev"), cands.map((c) => ({ ...c, keep: c.review.keep, plaus: c.review.plausibility, rejects: c.review.rejects,
     f: first(c, "fundamentals"), r: first(c, "risk") })), [
@@ -69,7 +69,7 @@ function review(S) {
     { key: "rejects", label: "Rejects", num: true },
     { key: "f", label: "Fundamentals auditor", cls: () => "note wrap" },
     { key: "r", label: "Risk manager", cls: () => "note wrap" },
-  ], { sortKey: "plaus", dir: -1, empty: "No candidate passed the quant gates tonight." });
+  ], { sortKey: "plaus", dir: -1, empty: "No candidate passed the quant gates in the last scan." });
   const box = $("sp-rev-overall"); box.innerHTML = "";
   (rv.overall || []).forEach((a) => box.appendChild(el("p", {}, [el("strong", { text: (a.role || a.auditor) + ". " }),
     el("span", { class: a.error ? "down" : "", text: a.error ? `did not answer (${a.error})` : a.overall })])));
@@ -87,7 +87,7 @@ function hedge(B, S) {
     { label: "Hedge held", value: usd(-held.reduce((s, p) => s - p.qty * (p.last ?? p.fill_px), 0)), delta: `${held.length} short positions` },
   ]);
   const mode = (S && S.hedge && S.hedge.mode) || "index";
-  $("sp-hedge-note").textContent = !basket.length ? "No hedge yet: the scan publishes it tonight."
+  $("sp-hedge-note").textContent = !basket.length ? "The last scan planned no hedge."
     : mode === "index"
       ? `The hedge is a short in ${basket.join(", ")}, sized to the longs' beta and capped so longs, shorts and hedge stay within ${fmtPct((B.rules || {}).gross_max, 0)} of NAV (so with small-cap longs it hedges part of the beta, not all). The stat-arb basket was the first design; in the 2025-26 replay below it kept only a tenth of the unhedged return, because the names stat arb scored lowest were the year's speculative rally.`
       : `The basket: ${basket.join(", ")}. These are the names stat arb scores lowest among those Alpaca marks easy to borrow, liquid and not held. Its P&L is reported on its own line in the record.`;

@@ -1,4 +1,4 @@
-/* Swing setups: tonight's graded entries with live prices, the evidence per
+/* Swing setups: the last scan's graded entries with live prices, the evidence per
    rule, the sizing race and the scored record (swing/*.py). */
 
 import { loadJSON, showError, el, fmtPct, fmtDate, renderStats, renderTable, tok } from "./common.js";
@@ -63,7 +63,7 @@ function strip() {
   const strong = [...S.long, ...S.short].filter((x) => STRONG.has(x.grade)).length;
   renderStats("sw-strip", [
     { label: "Scanned at the close of", value: fmtDate(S.as_of), delta: `${S.universe.names.toLocaleString()} names · $${S.universe.min_price}+, $${(S.universe.min_dollar_volume / 1e6).toFixed(0)}m+ a day` },
-    { label: "Setups tonight", value: `${S.counts.long} long · ${S.counts.short} short`, delta: `${strong} with established or replicated evidence` },
+    { label: "Setups, last scan", value: `${S.counts.long} long · ${S.counts.short} short`, delta: `${strong} with established or replicated evidence` },
     { label: "Regime", value: c.stressed ? "stressed" : "calm", tone: c.stressed ? "down" : "", delta: `p ${c.p_stressed == null ? "–" : (c.p_stressed * 100).toFixed(0)}% · SPY ${c.spy_above_200d ? "above" : "below"} its 200-day · VIX ${c.vix == null ? "–" : c.vix.toFixed(1)}` },
     { label: "Record", value: R ? `${R.closed} closed` : "–", delta: R && rec.n ? `hit ${fmtPct(rec.hit, 0)} · mean ${spct(rec.mean, 2)} · t ${rec.t == null ? "–" : rec.t.toFixed(1)}` : "no closed suggestions yet" },
   ]);
@@ -101,7 +101,7 @@ function entries() {
     `Flags are shown, not hidden: a report within ${S.context.earnings_skip_days} sessions, a stressed regime for longs, a name that cannot be shorted, a rule the live record has paused.`;
 }
 
-/* Click a stock in tonight's entries (or the book) to see its candles with the scan's levels. */
+/* Click a stock in the last scan's entries (or the book) to see its candles with the scan's levels. */
 let BARS = undefined;                       // undefined: not asked yet; null: no file
 let charted = null;                         // the setup row on screen, for a theme change
 
@@ -127,7 +127,7 @@ function storiesPanel() {
   const every = (side === "long" ? S.long : S.short).filter((r) => STRONG.has(r.grade) && r.story).slice(0, 12);
   const rows = storiesAll ? every : every.slice(0, 3);
   const box = $("sw-stories"); box.innerHTML = "";
-  $("sw-st-meta").textContent = every.length ? `${every.length} of tonight's ${side} setups with established or replicated evidence` : "no strong setups tonight";
+  $("sw-st-meta").textContent = every.length ? `${every.length} of the last scan's ${side} setups with established or replicated evidence` : "no strong setups in the last scan";
   rows.forEach((r) => {
     const st = r.story, m = st.model || r.model;
     const head = el("div", { class: "sw-story-h" }, [
@@ -586,7 +586,7 @@ function bookPanel() {
       { key: "side", label: "Side", cls: () => "note" }, { key: "notional", label: "Size", num: true, fmt: (v) => usd(v, 0) }, { key: "hold", label: "Hold", num: true, fmt: (v) => `${v}d` },
       { key: "signal_date", label: "Signal", fmt: fmtDate }, { key: "mu", label: "Model", num: true, fmt: (v) => spct(v, 2) },
       { key: "story", label: "The story", cls: () => "note wrap sw-why", fmt: (v) => (v ? v.split(". ").slice(0, 3).join(". ") + (v.split(". ").length > 3 ? "…" : "") : "") },
-    ], { empty: "No orders for the next open: no strong setup cleared the book's gates tonight, or every slot is full." });
+    ], { empty: "No orders for the next open: no strong setup cleared the book's gates in the last scan, or every slot is full." });
   } else {
     renderTable($("sw-b-table"), B.closed, [
       { key: "exit_date", label: "Closed", fmt: fmtDate }, { key: "symbol", label: "Stock", fmt: (v) => el("span", { class: "sym", text: v }) }, { key: "rule", label: "Setup", fmt: ruleLabel },

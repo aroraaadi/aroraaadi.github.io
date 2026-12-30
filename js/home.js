@@ -37,16 +37,17 @@ function headline() {
     : `Positions synced ${TK.as_of} · Questrade, both TFSAs`;
   liveChip();
   const t = today();
+  const spyTo = BASE.benchmark_stale && (BASE.daily?.at(-1)?.date ?? BASE.benchmark_stale);   // the SPY fetch failed: an older cache stood in
   renderStats("tk-strip", [
-    { label: LIVE ? "Today" : `Last session`, value: money(t.day), tone: tone(t.day),
+    { label: !LIVE ? "Last session" : LIVE.prev && weekdaysBetween(LIVE.prev.date, LIVE.date) ? `Since ${fmtDate(LIVE.prev.date)}` : "Today", value: money(t.day), tone: tone(t.day),
       delta: t.pct == null ? "" : `${signedPct(t.pct, 2)}; SPY ${signedPct(t.spy, 2)}` },
     { label: "Started at Questrade", value: money(h.start_value), delta: fmtDate(h.since) },
     { label: "Gain since", value: money(h.start_gain), tone: tone(h.start_gain),
       delta: h.added_since_start ? `excludes ${money(h.added_since_start)} deposited since` : "no deposits since" },
-    { label: "Return since", value: signedPct(h.twr), tone: tone(h.twr), delta: `SPY ${signedPct(h.spy)} same dates, ${money(h.spy_value - h.start_value)} on the same money` },
+    { label: "Return since", value: signedPct(h.twr), tone: tone(h.twr), delta: `SPY ${signedPct(h.spy)} ${spyTo ? `(its prices stop at ${fmtDate(spyTo)})` : "same dates"}, ${money(h.spy_value - h.start_value)} on the same money` },
     // One basis on the strip (2026-10-21, PM memo): since the Questrade start. Net contributions since 2024 sat beside
     // the start value and read as a contradiction; the money-weighted figure is in the attribution note.
-    { label: "Against SPY", value: pts(h.twr - h.spy), tone: tone(h.twr - h.spy), delta: "return since, less SPY's on the same dates" },
+    { label: "Against SPY", value: pts(h.twr - h.spy), tone: tone(h.twr - h.spy), delta: spyTo ? `return since, less SPY's, whose prices stop at ${fmtDate(spyTo)}` : "return since, less SPY's on the same dates" },
     { label: "Holdings", value: String(h.positions), delta: `${money(h.cash)} in cash` },
   ]);
 }
@@ -141,6 +142,16 @@ async function poll() {
 let CFG = null, PUSHED = null;
 const todayET = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
 
+/* Weekdays strictly between two ISO dates: the sessions a record ending on `a` lacks on `b` (live_tracker.py's rule). */
+function weekdaysBetween(a, b) {
+  let n = 0;
+  for (let t = Date.parse(a) + 864e5; t < Date.parse(b); t += 864e5) n += new Date(t).getUTCDay() % 6 ? 1 : 0;
+  return n;
+}
+
+/* An option's price is per share of a 100-share contract (portfolio_tracker.is_option). */
+const mult = (symbol) => (/^[A-Z.]+\d{1,2}[A-Z][a-z]{2}\d{2}[CP][\d.]+$/.test(symbol) ? 100 : 1);
+
 function liveFromQuotes(Q) {
   const day = todayET();
   const src = PUSHED && PUSHED.date === day ? PUSHED : null;
@@ -154,23 +165,25 @@ function liveFromQuotes(Q) {
     const q = Q.quotes?.[h.price_symbol || h.symbol];
     const pc = h.price_currency || h.currency, same = pc === h.currency;
     const price = q?.price ?? h.price, prev = q?.previousClose ?? h.prev_close;
-    const toCad = pc === "USD" ? fx : 1, vc = h.shares * price * toCad;
+    const toCad = pc === "USD" ? fx : 1, vc = h.shares * price * mult(h.symbol) * toCad;
     total += vc;
     return { ...h, price, prev_close: prev, day_pct: prev ? price / prev - 1 : null,
              value: vc / (h.currency === "USD" ? fx : 1), value_cad: vc, quoted: !!q,
              vs_avg: h.avg_price && same ? price / h.avg_price - 1 : h.vs_avg,
-             gain: h.avg_price && same ? (price - h.avg_price) * h.shares * toCad : h.gain };
+             gain: h.avg_price && same ? (price - h.avg_price) * h.shares * mult(h.symbol) * toCad : h.gain };
   });
   holdings.forEach((h) => { h.weight = h.value_cad / total; });
   holdings.sort((a, b) => b.value_cad - a.value_cad);
   const contributed = BASE.series[BASE.series.length - 1].contributed, flow = contributed - b0.contributed;
   const r = (total - b0.value - flow) / (b0.value + 0.5 * flow);
   const spy = Q.quotes?.SPY;
-  const rs = spy && spy.previousClose ? (spy.price * fx) / (spy.previousClose * fxPrev) - 1 : 0;
+  // A record sessions old: SPY from its last day too, as the fund is.
+  const old = BASE.spy_close && b0 === BASE.series[BASE.series.length - 1] && weekdaysBetween(b0.date, day);
+  const rs = spy && spy.previousClose ? (spy.price * fx) / (old ? BASE.spy_close * BASE.usdcad : spy.previousClose * fxPrev) - 1 : 0;
   const H = BASE.headline, twr = b0.twr * (1 + r), spyIdx = b0.spy * (1 + rs), spyVal = b0.spy_value * (1 + rs) + flow;
   return {
     stamp: Q.at, date: day, market: "open", streaming: true, every_min: (CFG.poll_seconds || 15) / 60,
-    positions_from: src ? src.positions_from : `tracker ${BASE.as_of}`, usdcad: fx,
+    positions_from: src ? src.positions_from : `tracker ${BASE.as_of}`, usdcad: fx, prev: { date: b0.date, value: b0.value },
     headline: { value: total, cash, positions: holdings.length, contributed,
                 start_gain: total - H.start_value - H.added_since_start, gain: total - contributed,
                 gain_pct: total / contributed - 1, twr: twr / 100 - 1, spy: spyIdx / 100 - 1, spy_value: spyVal,
@@ -289,7 +302,7 @@ function daily() {
   $("tk-daily-meta").textContent = `${D.length} trading days since ${fmtDate(TK.headline.since)}` +
     (LIVE && LIVE.market === "open" ? " · today is live" : "");
   $("tk-daily-note").textContent =
-    `The fund's growth over SPY's since ${fmtDate(TK.headline.since)}, compounded day by day: ${pct(last)} now ` +
+    `The fund's growth over SPY's since ${fmtDate(TK.headline.since)}, compounded day by day: ${pct(last)} on ${fmtDate(labels[labels.length - 1])} ` +
     `(${last >= 0 ? "ahead" : "behind"}). Above zero the fund is ahead. SPY with dividends reinvested net of the 15% TFSA ` +
     "withholding, both in Canadian dollars.";
 }
